@@ -167,6 +167,12 @@ export function QrCodeModal({ isOpen, onClose, initialShowPrintCard = false, aut
   const activeBusinessToUse = propBusiness || business || getActiveBusiness();
   if (!isOpen || !activeBusinessToUse) return null;
   const currentBusiness = activeBusinessToUse;
+  const storeCode =
+    (currentBusiness.name || 'REFILL')
+      .trim()
+      .split(/\s+/)[0]
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase() || 'REFILL';
 
   function handleCopy() {
     navigator.clipboard.writeText(optInUrl);
@@ -348,8 +354,11 @@ export function QrCodeModal({ isOpen, onClose, initialShowPrintCard = false, aut
                 )}
               </div>
 
-              <div className="text-[10px] text-slate-500 font-medium space-y-1">
+              <div className="text-[10px] text-slate-600 font-semibold space-y-1.5">
                 <div>Point phone camera here • No app download required</div>
+                <div className="bg-slate-900 text-white rounded-xl px-3 py-1.5 text-[11px] font-bold">
+                  No QR Scanner? Save <span className="text-emerald-400">0703 267 3310</span> &amp; WhatsApp: <span className="text-amber-300">{storeCode}</span>
+                </div>
                 <div className="pt-2 border-t border-slate-200 text-[9px] text-slate-400 font-semibold flex items-center justify-between">
                   <span>⚡ Powered by <strong>RetainNG AI</strong></span>
                   <span>Want this for your business? Call/WhatsApp: <strong>+234 916 915 3129</strong></span>
@@ -411,8 +420,11 @@ export function QrCodeModal({ isOpen, onClose, initialShowPrintCard = false, aut
                           className="w-36 h-36 sm:w-40 sm:h-40 print:w-44 print:h-44 mx-auto border-2 border-slate-900 rounded-2xl p-1 bg-white shadow-md"
                         />
                       )}
-                      <div className="text-[11.5px] print:text-[11px] font-black uppercase tracking-wider text-emerald-900 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 inline-block mt-1">
+                      <div className="text-[11px] print:text-[10.5px] font-black uppercase tracking-wider text-emerald-900 bg-emerald-50 px-3 py-0.5 rounded-md border border-emerald-200 inline-block mt-1">
                         📲 Scan with WhatsApp Camera
+                      </div>
+                      <div className="mt-1 bg-slate-900 text-white rounded-lg px-2.5 py-1 text-[10px] print:text-[9.5px] font-bold leading-tight">
+                        No QR? Save <span className="text-emerald-300">0703 267 3310</span> &amp; send <span className="text-amber-300">{storeCode}</span>
                       </div>
                     </div>
 
