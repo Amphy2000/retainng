@@ -1486,10 +1486,14 @@ export async function POST(req: NextRequest) {
     }
 
     // --- Multi-Business attribution resolution ---
+    // Supports BOTH:
+    //   1. QR / link tag: [ref:maryam-pharmacy-fz0b]
+    //   2. 1-word store code (no QR scanner needed!): e.g. "MARYAM", "DANFODIO", "APEX"
     const refMatch = messageBody.match(/\[ref:([a-zA-Z0-9_-]+)\]/i);
     let resolvedBiz = refMatch ? resolveBusiness(refMatch[1]) : null;
+    let isCodeOptIn = false;
 
-    // If not found in static list, check dynamic Supabase businesses
+    // If not found in static list, check dynamic Supabase businesses via [ref:slug]
     if (!resolvedBiz && refMatch && supabaseAdmin) {
       try {
         const { data: b } = await supabaseAdmin
@@ -1509,10 +1513,50 @@ export async function POST(req: NextRequest) {
         console.warn('Dynamic business lookup error:', err);
       }
     }
+
+    // Check 1-word / short store code onboarding (e.g. patient sends "MARYAM")
+    const trimmedCode = messageBody.trim().replace(/[^a-zA-Z0-9\s-]/g, '').trim();
+    const NON_STORE_WORDS = new Set([
+      'hi', 'hello', 'hey', 'sannu', 'yes', 'no', 'ok', 'okay', 'toh', 'eh',
+      'thanks', 'thank', 'nagode', 'pickup', 'delivery', 'help', 'join',
+      'amphyfx', 'good', 'morning', 'afternoon', 'evening', 'how', 'far',
+    ]);
+    if (
+      !refMatch &&
+      !resolvedBiz &&
+      supabaseAdmin &&
+      trimmedCode.length >= 3 &&
+      trimmedCode.length <= 28 &&
+      trimmedCode.split(/\s+/).length <= 2 &&
+      !NON_STORE_WORDS.has(trimmedCode.toLowerCase())
+    ) {
+      try {
+        const slugPrefix = trimmedCode.toLowerCase().replace(/\s+/g, '-');
+        const { data: codeBiz } = await supabaseAdmin
+          .from('businesses')
+          .select('opt_in_slug, name, business_type, city')
+          .or(`opt_in_slug.ilike.${slugPrefix}%,name.ilike.${trimmedCode}%`)
+          .limit(1)
+          .maybeSingle();
+        if (codeBiz) {
+          resolvedBiz = {
+            slug: codeBiz.opt_in_slug,
+            name: codeBiz.name,
+            type: codeBiz.business_type || 'pharmacy',
+            location: codeBiz.city || 'Kaduna',
+          };
+          isCodeOptIn = true;
+        }
+      } catch (err) {
+        console.warn('1-word store code lookup error:', err);
+      }
+    }
+
     let activeSlug = resolvedBiz?.slug || (refMatch ? refMatch[1] : 'general');
     let activeBizName = resolvedBiz?.name || (refMatch ? refMatch[1] : null);
 
-    // If first-time scan with [ref:...]
+    // If first-time scan with [ref:...] OR 1-word store code opt-in (e.g. "MARYAM")
+    if (refMatch || isCodeOptIn) {
     if (refMatch) {
       // Sync patient to Supabase
       syncPatientToSupabase({
@@ -1719,7 +1763,7 @@ You possess native-level fluency in:
 
 CLINICAL & REFILL INTELLIGENCE:
 1. Identify all medications (brands, generics, or local names): Amlodipine, Metformin, Lisinopril, Losartan, Atorvastatin, Omeprazole, Coartem, Lonart, Augmentin, Paracetamol, etc.
-2. If they ask about availability, answer naturally and ask if they'd like to order or are just checking.
+2. HONESTY ABOUT LIVE PRICE & STOCK: You do NOT have ${activeBizName}'s live shelf inventory or exact Naira prices. NEVER invent a price or blindly promise "Yes we have it in stock today." Instead, if asked for price or availability, say warmly: "I can't see today's live shelf price/stock directly, but I can forward your request to ${activeBizName}'s pharmacist to confirm price & availability — would you like counter pickup or home delivery?"
 3. If they confirm an order, ask if they prefer home delivery or counter pickup (if not stated).
 4. Voice Note Friendly: Keep replies natural, warm, concise (under 65 words), and complete.
 
