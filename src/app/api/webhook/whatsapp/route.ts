@@ -1557,7 +1557,6 @@ export async function POST(req: NextRequest) {
 
     // If first-time scan with [ref:...] OR 1-word store code opt-in (e.g. "MARYAM")
     if (refMatch || isCodeOptIn) {
-    if (refMatch) {
       // Sync patient to Supabase
       syncPatientToSupabase({
         phone: cleanPhone,
